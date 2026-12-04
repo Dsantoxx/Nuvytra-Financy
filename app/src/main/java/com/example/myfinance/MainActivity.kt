@@ -1,4 +1,3 @@
-
 package com.example.myfinance
 
 import android.os.Bundle
@@ -12,12 +11,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 import com.google.firebase.auth.FirebaseAuth
-
+import com.example.myfinance.database.AppDatabase
 import com.example.myfinance.dashboard.DashboardScreen
 import com.example.myfinance.historico.HistoricoScreen
 import com.example.myfinance.login.LoginScreen
@@ -27,6 +27,9 @@ import com.example.myfinance.relatorios.RelatoriosScreen
 import com.example.myfinance.metas.MetaScreen
 import com.example.myfinance.perfil.PerfilScreen
 import com.example.myfinance.utils.*
+
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 
 class MainActivity : ComponentActivity() {
 
@@ -50,27 +53,45 @@ class MainActivity : ComponentActivity() {
                     FirebaseAuth.getInstance()
                 }
 
-                var logado by remember {
-                    mutableStateOf(auth.currentUser != null)
+                var usuarioId by remember {
+                    mutableStateOf(auth.currentUser?.uid)
                 }
 
-                if (logado) {
+                DisposableEffect(auth) {
 
-                    NuvytraApp(
-                        onLogout = {
-                            auth.signOut()
-                            logado = false
-                        }
-                    )
+                    val listener = FirebaseAuth.AuthStateListener {
+                        usuarioId = it.currentUser?.uid
+                    }
+
+                    auth.addAuthStateListener(listener)
+
+                    onDispose {
+                        auth.removeAuthStateListener(listener)
+                    }
+                }
+
+                val uid = usuarioId
+
+                if (uid != null) {
+
+                    key(uid) {
+
+                        NuvytraApp(
+                            usuarioId = uid,
+                            onLogout = {
+                                auth.signOut()
+                                usuarioId = null
+                            }
+                        )
+                    }
 
                 } else {
 
                     LoginScreen(
                         onLoginSuccess = {
-                            logado = auth.currentUser != null
+                            usuarioId = auth.currentUser?.uid
                         }
                     )
-
                 }
             }
         }
@@ -78,47 +99,75 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun NuvytraApp(onLogout: () -> Unit) {
+fun NuvytraApp(
+    usuarioId: String,
+    onLogout: () -> Unit
+) {
+
+    val context = LocalContext.current
+
+    val database = remember(context) {
+        AppDatabase.getDatabase(context)
+    }
+
+    val movimentacaoDao = remember(database) {
+        database.movimentacaoDao()
+    }
+
+    val scope = rememberCoroutineScope()
 
     var telaAtual by remember {
         mutableStateOf("dashboard")
     }
 
-    val movimentacoes = remember {
-        mutableStateListOf(
-            Movimentacao(
-                1,
-                "Salário",
-                "Trabalho",
-                2500.0,
-                "Receita",
-                "20/10/2026"
-            ),
-            Movimentacao(
-                2,
-                "Supermercado",
-                "Alimentação",
-                350.0,
-                "Despesa",
-                "20/10/2026"
-            ),
-            Movimentacao(
-                3,
-                "Internet",
-                "Contas",
-                100.0,
-                "Despesa",
-                "19/10/2026"
-            ),
-            Movimentacao(
-                4,
-                "Freelance",
-                "Trabalho",
-                500.0,
-                "Receita",
-                "18/10/2026"
-            )
-        )
+    var salvando by remember {
+        mutableStateOf(false)
+    }
+
+    var erroBanco by remember {
+        mutableStateOf("")
+    }
+
+    // Carrega os dados do usuario autenticado
+    val fluxoMovimentacoes = remember(
+        movimentacaoDao,
+        usuarioId
+    ) {
+        movimentacaoDao.listarPorUsuario(usuarioId)
+    }
+
+    val movimentacoes by fluxoMovimentacoes.collectAsState(
+        initial = emptyList<Movimentacao>()
+    )
+
+    // Executa as operacoes do banco de dados
+    fun executarOperacao(
+        mensagemErro: String,
+        operacao: suspend () -> Unit
+    ) {
+        if (salvando) return
+
+        salvando = true
+        erroBanco = ""
+
+        scope.launch {
+            try {
+
+                operacao()
+
+            } catch (e: CancellationException) {
+
+                throw e
+
+            } catch (e: Exception) {
+
+                erroBanco = mensagemErro
+
+            } finally {
+
+                salvando = false
+            }
+        }
     }
 
     Column(
@@ -127,7 +176,7 @@ fun NuvytraApp(onLogout: () -> Unit) {
             .background(Fundo)
     ) {
 
-        // CABEÇALHO DO APLICATIVO
+        // CABECALHO
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -156,7 +205,7 @@ fun NuvytraApp(onLogout: () -> Unit) {
             )
         }
 
-        // MENU DE NAVEGAÇÃO
+        // MENU DE NAVEGACAO
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -179,8 +228,10 @@ fun NuvytraApp(onLogout: () -> Unit) {
 
                 Button(
                     onClick = {
+                        erroBanco = ""
                         telaAtual = rota
                     },
+                    enabled = !salvando,
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor =
@@ -202,7 +253,21 @@ fun NuvytraApp(onLogout: () -> Unit) {
             }
         }
 
-        // CONTEÚDO DAS TELAS
+        if (salvando) {
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        if (erroBanco.isNotEmpty()) {
+            Text(
+                text = erroBanco,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(12.dp)
+            )
+        }
+
+        // CONTEUDO DAS TELAS
         Box(
             modifier = Modifier.weight(1f)
         ) {
@@ -214,28 +279,68 @@ fun NuvytraApp(onLogout: () -> Unit) {
                 }
 
                 "historico" -> {
-                    HistoricoScreen(movimentacoes)
+
+                    HistoricoScreen(
+                        movimentacoes = movimentacoes,
+
+                        onEditar = { movimentacao ->
+
+                            executarOperacao(
+                                mensagemErro =
+                                    "Não foi possível editar a movimentação."
+                            ) {
+
+                                if (movimentacao.usuarioId == usuarioId) {
+                                    movimentacaoDao.atualizar(
+                                        movimentacao
+                                    )
+                                }
+                            }
+                        },
+
+                        onExcluir = { movimentacao ->
+
+                            executarOperacao(
+                                mensagemErro =
+                                    "Não foi possível excluir a movimentação."
+                            ) {
+
+                                movimentacaoDao.excluir(
+                                    id = movimentacao.id,
+                                    usuarioId = usuarioId
+                                )
+                            }
+                        }
+                    )
                 }
 
                 "nova" -> {
+
                     NovaMovimentacaoScreen(
+
                         onSalvar = { novaMovimentacao ->
 
-                            val novoId =
-                                (movimentacoes.maxOfOrNull {
-                                    it.id
-                                } ?: 0) + 1
+                            executarOperacao(
+                                mensagemErro =
+                                    "Não foi possível salvar a movimentação."
+                            ) {
 
-                            movimentacoes.add(
-                                novaMovimentacao.copy(
-                                    id = novoId
+                                movimentacaoDao.inserir(
+                                    novaMovimentacao.copy(
+                                        id = 0,
+                                        usuarioId = usuarioId
+                                    )
                                 )
-                            )
 
-                            telaAtual = "historico"
+                                telaAtual = "historico"
+                            }
                         },
+
                         onCancelar = {
-                            telaAtual = "dashboard"
+                            if (!salvando) {
+                                erroBanco = ""
+                                telaAtual = "dashboard"
+                            }
                         }
                     )
                 }
@@ -250,15 +355,20 @@ fun NuvytraApp(onLogout: () -> Unit) {
 
                 "perfil" -> {
                     PerfilScreen(
-                        onLogout = onLogout
+                        onLogout = {
+                            if (!salvando) {
+                                onLogout()
+                            }
+                        }
                     )
                 }
             }
         }
 
-        // BOTÃO PARA SAIR DA CONTA
+        // SAIR DA CONTA
         Button(
             onClick = onLogout,
+            enabled = !salvando,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(

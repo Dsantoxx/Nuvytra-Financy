@@ -1,4 +1,3 @@
-
 package com.example.myfinance.historico
 
 import androidx.compose.foundation.background
@@ -8,7 +7,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -19,12 +17,18 @@ import com.example.myfinance.utils.*
 
 @Composable
 fun HistoricoScreen(
-    movimentacoes: SnapshotStateList<Movimentacao>
+    movimentacoes: List<Movimentacao>,
+    onEditar: (Movimentacao) -> Unit,
+    onExcluir: (Movimentacao) -> Unit
 ) {
-    var filtro by remember { mutableStateOf("Todas") }
+    var filtro by remember {
+        mutableStateOf("Todas")
+    }
+
     var editando by remember {
         mutableStateOf<Movimentacao?>(null)
     }
+
     var excluindo by remember {
         mutableStateOf<Movimentacao?>(null)
     }
@@ -115,19 +119,22 @@ fun HistoricoScreen(
         }
     }
 
+    // EXCLUIR MOVIMENTACAO
     excluindo?.let { item ->
         AlertDialog(
-            onDismissRequest = { excluindo = null },
-            title = { Text("Excluir movimentação") },
+            onDismissRequest = {
+                excluindo = null
+            },
+            title = {
+                Text("Excluir movimentação")
+            },
             text = {
                 Text("Deseja excluir ${item.descricao}?")
             },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        movimentacoes.removeAll {
-                            it.id == item.id
-                        }
+                        onExcluir(item)
                         excluindo = null
                     }
                 ) {
@@ -136,7 +143,9 @@ fun HistoricoScreen(
             },
             dismissButton = {
                 TextButton(
-                    onClick = { excluindo = null }
+                    onClick = {
+                        excluindo = null
+                    }
                 ) {
                     Text("Cancelar")
                 }
@@ -144,7 +153,9 @@ fun HistoricoScreen(
         )
     }
 
+    // EDITAR MOVIMENTACAO
     editando?.let { item ->
+
         var descricao by remember(item.id) {
             mutableStateOf(item.descricao)
         }
@@ -153,27 +164,45 @@ fun HistoricoScreen(
             mutableStateOf(item.valor.toString())
         }
 
-        val novoValor = valor.replace(",", ".").toDoubleOrNull()
+        val novoValor = valor
+            .trim()
+            .replace(",", ".")
+            .toDoubleOrNull()
+
         val valido = descricao.isNotBlank() &&
-                novoValor != null && novoValor > 0
+                novoValor != null &&
+                novoValor.isFinite() &&
+                novoValor > 0
 
         AlertDialog(
-            onDismissRequest = { editando = null },
-            title = { Text("Editar movimentação") },
+            onDismissRequest = {
+                editando = null
+            },
+            title = {
+                Text("Editar movimentação")
+            },
             text = {
                 Column {
                     OutlinedTextField(
                         value = descricao,
-                        onValueChange = { descricao = it },
-                        label = { Text("Descrição") }
+                        onValueChange = {
+                            descricao = it
+                        },
+                        label = {
+                            Text("Descrição")
+                        }
                     )
 
                     Spacer(Modifier.height(12.dp))
 
                     OutlinedTextField(
                         value = valor,
-                        onValueChange = { valor = it },
-                        label = { Text("Valor") }
+                        onValueChange = {
+                            valor = it
+                        },
+                        label = {
+                            Text("Valor")
+                        }
                     )
                 }
             },
@@ -181,18 +210,16 @@ fun HistoricoScreen(
                 TextButton(
                     enabled = valido,
                     onClick = {
-                        val indice = movimentacoes.indexOfFirst {
-                            it.id == item.id
-                        }
-
-                        if (indice >= 0 && novoValor != null) {
-                            movimentacoes[indice] = item.copy(
-                                descricao = descricao,
-                                valor = novoValor
+                        if (novoValor != null && valido) {
+                            onEditar(
+                                item.copy(
+                                    descricao = descricao.trim(),
+                                    valor = novoValor
+                                )
                             )
-                        }
 
-                        editando = null
+                            editando = null
+                        }
                     }
                 ) {
                     Text("Salvar", color = Verde)
@@ -200,7 +227,9 @@ fun HistoricoScreen(
             },
             dismissButton = {
                 TextButton(
-                    onClick = { editando = null }
+                    onClick = {
+                        editando = null
+                    }
                 ) {
                     Text("Cancelar")
                 }
@@ -208,5 +237,3 @@ fun HistoricoScreen(
         )
     }
 }
-
-
