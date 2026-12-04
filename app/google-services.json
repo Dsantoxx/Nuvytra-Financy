@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "375686493386",
+    "project_id": "nuvytra-financy",
+    "storage_bucket": "nuvytra-financy.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:375686493386:android:14aabf7908e21ec43cf033",
+        "android_client_info": {
+          "package_name": "com.example.myfinance"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC0TUQKw6fjHPfdAi2QL3VbZTxzp9i9Dn8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

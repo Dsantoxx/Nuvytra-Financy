@@ -25,13 +25,91 @@ import androidx.compose.ui.unit.sp
 import com.example.myfinance.R
 import com.example.myfinance.utils.*
 
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthException
+import com.google.firebase.auth.FirebaseAuthUserCollisionException
+import com.google.firebase.auth.FirebaseAuthWeakPasswordException
+
 @Composable
 fun LoginScreen(onLoginSuccess: () -> Unit) {
+
+    val auth = remember { FirebaseAuth.getInstance() }
 
     var email by remember { mutableStateOf("") }
     var senha by remember { mutableStateOf("") }
     var mostrarSenha by remember { mutableStateOf(false) }
     var erro by remember { mutableStateOf("") }
+    var carregando by remember { mutableStateOf(false) }
+    var modoCadastro by remember { mutableStateOf(false) }
+
+    fun autenticar() {
+        val emailInformado = email.trim()
+
+        if (emailInformado.isBlank() || senha.isBlank()) {
+            erro = "Preencha o e-mail e a senha."
+            return
+        }
+
+        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(emailInformado).matches()) {
+            erro = "Digite um e-mail válido."
+            return
+        }
+
+        if (modoCadastro && senha.length < 6) {
+            erro = "A senha precisa ter pelo menos 6 caracteres."
+            return
+        }
+
+        carregando = true
+        erro = ""
+
+        val tarefa = if (modoCadastro) {
+            auth.createUserWithEmailAndPassword(emailInformado, senha)
+        } else {
+            auth.signInWithEmailAndPassword(emailInformado, senha)
+        }
+
+        tarefa.addOnCompleteListener { resultado ->
+            carregando = false
+
+            if (resultado.isSuccessful) {
+                onLoginSuccess()
+            } else {
+                erro = when (val excecao = resultado.exception) {
+                    is FirebaseAuthWeakPasswordException ->
+                        "Escolha uma senha mais segura."
+
+                    is FirebaseAuthUserCollisionException ->
+                        "Este e-mail já possui uma conta."
+
+                    is FirebaseAuthException -> when (excecao.errorCode) {
+                        "ERROR_INVALID_EMAIL" ->
+                            "O e-mail informado é inválido."
+
+                        "ERROR_USER_DISABLED" ->
+                            "Esta conta foi desativada."
+
+                        "ERROR_TOO_MANY_REQUESTS" ->
+                            "Muitas tentativas. Tente novamente mais tarde."
+
+                        "ERROR_NETWORK_REQUEST_FAILED" ->
+                            "Verifique sua conexão com a internet."
+
+                        "ERROR_INVALID_CREDENTIAL",
+                        "ERROR_WRONG_PASSWORD",
+                        "ERROR_USER_NOT_FOUND" ->
+                            "E-mail ou senha incorretos."
+
+                        else ->
+                            "Não foi possível autenticar. Tente novamente."
+                    }
+
+                    else ->
+                        "Não foi possível conectar ao Firebase. Tente novamente."
+                }
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -45,11 +123,8 @@ fun LoginScreen(onLoginSuccess: () -> Unit) {
 
         Spacer(modifier = Modifier.height(30.dp))
 
-        // Logo oficial Nuvytra Financy
         Image(
-            painter = painterResource(
-                id = R.drawable.logo_nuvytra
-            ),
+            painter = painterResource(id = R.drawable.logo_nuvytra),
             contentDescription = "Logo Nuvytra Financy",
             modifier = Modifier.size(130.dp),
             contentScale = ContentScale.Fit
@@ -75,7 +150,7 @@ fun LoginScreen(onLoginSuccess: () -> Unit) {
         Spacer(modifier = Modifier.height(45.dp))
 
         Text(
-            text = "Bem-vindo de volta!",
+            text = if (modoCadastro) "Crie sua conta" else "Bem-vindo de volta!",
             fontSize = 24.sp,
             fontWeight = FontWeight.Bold,
             color = TextoPrincipal,
@@ -85,7 +160,11 @@ fun LoginScreen(onLoginSuccess: () -> Unit) {
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = "Entre na sua conta para continuar.",
+            text = if (modoCadastro) {
+                "Cadastre-se para organizar suas finanças."
+            } else {
+                "Entre na sua conta para continuar."
+            },
             fontSize = 14.sp,
             color = TextoSecundario,
             modifier = Modifier.fillMaxWidth()
@@ -93,20 +172,16 @@ fun LoginScreen(onLoginSuccess: () -> Unit) {
 
         Spacer(modifier = Modifier.height(25.dp))
 
-        // Campo de e-mail
         OutlinedTextField(
             value = email,
             onValueChange = {
                 email = it
                 erro = ""
             },
-            label = {
-                Text("E-mail")
-            },
-            placeholder = {
-                Text("seuemail@exemplo.com")
-            },
+            label = { Text("E-mail") },
+            placeholder = { Text("seuemail@exemplo.com") },
             singleLine = true,
+            enabled = !carregando,
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Email
             ),
@@ -121,17 +196,15 @@ fun LoginScreen(onLoginSuccess: () -> Unit) {
 
         Spacer(modifier = Modifier.height(15.dp))
 
-        // Campo de senha
         OutlinedTextField(
             value = senha,
             onValueChange = {
                 senha = it
                 erro = ""
             },
-            label = {
-                Text("Senha")
-            },
+            label = { Text("Senha") },
             singleLine = true,
+            enabled = !carregando,
             visualTransformation = if (mostrarSenha) {
                 VisualTransformation.None
             } else {
@@ -139,16 +212,10 @@ fun LoginScreen(onLoginSuccess: () -> Unit) {
             },
             trailingIcon = {
                 TextButton(
-                    onClick = {
-                        mostrarSenha = !mostrarSenha
-                    }
+                    onClick = { mostrarSenha = !mostrarSenha }
                 ) {
                     Text(
-                        text = if (mostrarSenha) {
-                            "Ocultar"
-                        } else {
-                            "Mostrar"
-                        },
+                        text = if (mostrarSenha) "Ocultar" else "Mostrar",
                         color = Verde,
                         fontSize = 12.sp
                     )
@@ -166,9 +233,7 @@ fun LoginScreen(onLoginSuccess: () -> Unit) {
             )
         )
 
-        // Mensagem de erro
         if (erro.isNotEmpty()) {
-
             Spacer(modifier = Modifier.height(10.dp))
 
             Text(
@@ -181,15 +246,9 @@ fun LoginScreen(onLoginSuccess: () -> Unit) {
 
         Spacer(modifier = Modifier.height(25.dp))
 
-        // Botão de entrar
         Button(
-            onClick = {
-                if (email.isBlank() || senha.isBlank()) {
-                    erro = "Preencha o e-mail e a senha."
-                } else {
-                    onLoginSuccess()
-                }
-            },
+            onClick = { autenticar() },
+            enabled = !carregando,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(55.dp),
@@ -199,10 +258,38 @@ fun LoginScreen(onLoginSuccess: () -> Unit) {
                 contentColor = Branco
             )
         ) {
+            if (carregando) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(24.dp),
+                    color = Branco,
+                    strokeWidth = 2.dp
+                )
+            } else {
+                Text(
+                    text = if (modoCadastro) "Criar conta" else "Entrar",
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        TextButton(
+            onClick = {
+                modoCadastro = !modoCadastro
+                erro = ""
+                senha = ""
+            },
+            enabled = !carregando
+        ) {
             Text(
-                text = "Entrar",
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold
+                text = if (modoCadastro) {
+                    "Já possui uma conta? Entrar"
+                } else {
+                    "Não possui uma conta? Cadastre-se"
+                },
+                color = Verde
             )
         }
 

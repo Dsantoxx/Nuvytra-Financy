@@ -16,6 +16,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+import com.google.firebase.auth.FirebaseAuth
+
 import com.example.myfinance.dashboard.DashboardScreen
 import com.example.myfinance.historico.HistoricoScreen
 import com.example.myfinance.login.LoginScreen
@@ -32,6 +34,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
+
             MaterialTheme(
                 colorScheme = lightColorScheme(
                     primary = Verde,
@@ -42,22 +45,32 @@ class MainActivity : ComponentActivity() {
                     onBackground = TextoPrincipal
                 )
             ) {
+
+                val auth = remember {
+                    FirebaseAuth.getInstance()
+                }
+
                 var logado by remember {
-                    mutableStateOf(false)
+                    mutableStateOf(auth.currentUser != null)
                 }
 
                 if (logado) {
+
                     NuvytraApp(
                         onLogout = {
+                            auth.signOut()
                             logado = false
                         }
                     )
+
                 } else {
+
                     LoginScreen(
                         onLoginSuccess = {
-                            logado = true
+                            logado = auth.currentUser != null
                         }
                     )
+
                 }
             }
         }
@@ -74,20 +87,36 @@ fun NuvytraApp(onLogout: () -> Unit) {
     val movimentacoes = remember {
         mutableStateListOf(
             Movimentacao(
-                1, "Salário", "Trabalho",
-                2500.0, "Receita", "20/10/2026"
+                1,
+                "Salário",
+                "Trabalho",
+                2500.0,
+                "Receita",
+                "20/10/2026"
             ),
             Movimentacao(
-                2, "Supermercado", "Alimentação",
-                350.0, "Despesa", "20/10/2026"
+                2,
+                "Supermercado",
+                "Alimentação",
+                350.0,
+                "Despesa",
+                "20/10/2026"
             ),
             Movimentacao(
-                3, "Internet", "Contas",
-                100.0, "Despesa", "19/10/2026"
+                3,
+                "Internet",
+                "Contas",
+                100.0,
+                "Despesa",
+                "19/10/2026"
             ),
             Movimentacao(
-                4, "Freelance", "Trabalho",
-                500.0, "Receita", "18/10/2026"
+                4,
+                "Freelance",
+                "Trabalho",
+                500.0,
+                "Receita",
+                "18/10/2026"
             )
         )
     }
@@ -98,6 +127,7 @@ fun NuvytraApp(onLogout: () -> Unit) {
             .background(Fundo)
     ) {
 
+        // CABEÇALHO DO APLICATIVO
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -107,6 +137,7 @@ fun NuvytraApp(onLogout: () -> Unit) {
                     vertical = 18.dp
                 )
         ) {
+
             Text(
                 text = "Nuvytra Financy",
                 color = Branco,
@@ -114,7 +145,9 @@ fun NuvytraApp(onLogout: () -> Unit) {
                 fontWeight = FontWeight.Bold
             )
 
-            Spacer(Modifier.height(4.dp))
+            Spacer(
+                modifier = Modifier.height(4.dp)
+            )
 
             Text(
                 text = "Seu dinheiro, seu controle.",
@@ -123,6 +156,7 @@ fun NuvytraApp(onLogout: () -> Unit) {
             )
         }
 
+        // MENU DE NAVEGAÇÃO
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -142,6 +176,7 @@ fun NuvytraApp(onLogout: () -> Unit) {
             )
 
             telas.forEach { (rota, titulo) ->
+
                 Button(
                     onClick = {
                         telaAtual = rota
@@ -149,15 +184,17 @@ fun NuvytraApp(onLogout: () -> Unit) {
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor =
-                            if (telaAtual == rota)
+                            if (telaAtual == rota) {
                                 Verde
-                            else
-                                VerdeClaro,
+                            } else {
+                                VerdeClaro
+                            },
                         contentColor =
-                            if (telaAtual == rota)
+                            if (telaAtual == rota) {
                                 Branco
-                            else
+                            } else {
                                 Verde
+                            }
                     )
                 ) {
                     Text(titulo)
@@ -165,9 +202,11 @@ fun NuvytraApp(onLogout: () -> Unit) {
             }
         }
 
+        // CONTEÚDO DAS TELAS
         Box(
             modifier = Modifier.weight(1f)
         ) {
+
             when (telaAtual) {
 
                 "dashboard" -> {
@@ -217,6 +256,7 @@ fun NuvytraApp(onLogout: () -> Unit) {
             }
         }
 
+        // BOTÃO PARA SAIR DA CONTA
         Button(
             onClick = onLogout,
             modifier = Modifier
