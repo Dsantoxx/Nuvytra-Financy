@@ -1,10 +1,12 @@
-
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 
     // Firebase Google Services
     alias(libs.plugins.google.gms.google.services)
+
+    // Room Database - KSP
+    alias(libs.plugins.ksp)
 }
 
 android {
@@ -65,6 +67,11 @@ dependencies {
     // Firebase Authentication
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
+
+    // Room Database
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    ksp(libs.room.compiler)
 
     // Testes
     testImplementation(libs.junit)

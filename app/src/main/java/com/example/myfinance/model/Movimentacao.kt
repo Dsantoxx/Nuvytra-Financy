@@ -1,11 +1,16 @@
 package com.example.myfinance.model
 
-// Modelo de dados das movimentações financeiras
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "movimentacoes")
 data class Movimentacao(
-    val id: Int,
+    @PrimaryKey(autoGenerate = true)
+    val id: Int = 0,
     val descricao: String,
     val categoria: String,
     val valor: Double,
     val tipo: String,
-    val data: String
+    val data: String,
+    val usuarioId: String = ""
 )
